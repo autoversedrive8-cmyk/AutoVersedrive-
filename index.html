@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AutoVerse.drive</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090b0c;color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{max-width:900px;margin:auto;padding:20px 18px 100px}.logo{font-size:28px;font-weight:800;margin:10px 0 25px}.logo span{color:#ffbd00}
+.card{background:#131719;border:1px solid #293033;border-radius:22px;padding:24px;margin:14px 0}.hero h1{font-size:40px;line-height:1.08;margin:0 0 15px}.muted{color:#9da4a8;font-size:18px;line-height:1.45}
+button,.btn{border:0;border-radius:16px;padding:15px 20px;background:#ffbd00;color:#111;font-size:17px;font-weight:700;cursor:pointer}.ghost{background:#1b2022;color:#eee;border:1px solid #303638}
+input,textarea,select{width:100%;background:#111516;color:#fff;border:1px solid #343b3e;border-radius:14px;padding:14px;font-size:16px;margin:7px 0 12px}textarea{min-height:100px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.tabs{display:flex;gap:8px;overflow:auto;margin:15px 0}.tabs button{white-space:nowrap}.tabs .active{background:#ffbd00;color:#111}.listing{padding:18px;border:1px solid #293033;border-radius:18px;background:#131719;margin:12px 0}.price{font-size:24px;font-weight:800;color:#ffbd00}.nav{position:fixed;bottom:0;left:0;right:0;background:#111516;border-top:1px solid #293033;display:flex;justify-content:space-around;padding:10px 5px calc(10px + env(safe-area-inset-bottom));z-index:5}.nav button{background:transparent;color:#aaa;padding:8px 5px;font-size:13px}.nav button.active{color:#ffbd00}.hidden{display:none!important}.row{display:flex;gap:10px;align-items:center;justify-content:space-between}.small{font-size:14px;color:#9da4a8}.danger{color:#ff7777}.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;z-index:10}.sheet{background:#101415;border-radius:24px 24px 0 0;padding:22px;width:100%;max-height:90vh;overflow:auto}
+@media(min-width:700px){.sheet{max-width:600px;margin:auto;border-radius:24px}.wrap{padding-bottom:40px}.nav{position:static;max-width:900px;margin:auto;border:0;background:transparent}.hero h1{font-size:52px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">AutoVerse<span>.drive</span></div>
+
+  <section id="home">
+    <div class="card hero">
+      <h1>Твій шлях до ідеального авто</h1>
+      <div class="muted">Автомобілі, запчастини, диски та шини в одному місці.</div>
+      <br><button onclick="show('search')">Знайти авто</button>
+    </div>
+    <input id="qHome" placeholder="⌕ Пошук авто, запчастей..." oninput="renderListings(this.value)">
+    <div class="tabs">
+      <button class="active" onclick="filterCat('Автомобілі',this)">Автомобілі</button>
+      <button class="ghost" onclick="filterCat('Запчастини',this)">Запчастини</button>
+      <button class="ghost" onclick="filterCat('Диски і шини',this)">Диски і шини</button>
+    </div>
+    <div id="listings"></div>
+  </section>
+
+  <section id="search" class="hidden">
+    <h1>Пошук</h1>
+    <input id="q" placeholder="Марка, модель, запчастина..." oninput="renderListings(this.value)">
+    <div id="searchResults"></div>
+  </section>
+
+  <section id="add" class="hidden">
+    <h1>Додати оголошення</h1>
+    <div class="card">
+      <label>Категорія</label><select id="cat"><option>Автомобілі</option><option>Запчастини</option><option>Диски і шини</option></select>
+      <label>Назва</label><input id="title" placeholder="Наприклад: Hyundai Tucson 2006">
+      <label>Ціна, $</label><input id="price" type="number" placeholder="8000">
+      <label>Опис</label><textarea id="desc" placeholder="Стан, комплектація, пробіг..."></textarea>
+      <label>Телефон</label><input id="phone" placeholder="+380...">
+      <button onclick="addListing()">Опублікувати</button>
+      <p id="addMsg" class="small"></p>
+    </div>
+  </section>
+
+  <section id="fav" class="hidden"><h1>Вибране</h1><div id="favorites"></div></section>
+
+  <section id="profile" class="hidden">
+    <h1>Профіль</h1>
+    <div id="profileBox"></div>
+    <div id="myListings"></div>
+  </section>
+</div>
+
+<div class="nav">
+<button id="n-home" class="active" onclick="show('home')">⌂<br>Головна</button>
+<button id="n-search" onclick="show('search')">⌕<br>Пошук</button>
+<button id="n-add" onclick="show('add')">＋<br>Додати</button>
+<button id="n-fav" onclick="show('fav')">♡<br>Вибране</button>
+<button id="n-profile" onclick="show('profile')">♙<br>Профіль</button>
+</div>
+
+<div id="authModal" class="modal hidden"><div class="sheet">
+<div class="row"><h2 id="authTitle">Реєстрація</h2><button class="ghost" onclick="closeAuth()">✕</button></div>
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Пароль">
+<button onclick="authSubmit()" id="authBtn">Зареєструватися</button>
+<button class="ghost" onclick="toggleAuth()">Вже є акаунт? Увійти</button>
+<p id="authMsg" class="small"></p>
+</div></div>
+
+<script>
+const SUPABASE_URL="https://mttliumdsnstielqgnlx.supabase.co";
+const SUPABASE_KEY="sb_publishable_0RfAzcD2-xrPqYkxmgdoVQ_K0sOD-db";
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let category="",authMode="signup",all=[],favs=JSON.parse(localStorage.getItem("av_favs")||"[]");
+
+function show(id){
+ document.querySelectorAll("section").forEach(x=>x.classList.add("hidden"));
+ document.getElementById(id).classList.remove("hidden");
+ document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
+ const n=document.getElementById("n-"+id); if(n)n.classList.add("active");
+ if(id==="profile")renderProfile(); if(id==="fav")renderFav();
+ if(id==="home"||id==="search")renderListings();
+ scrollTo(0,0);
+}
+function filterCat(c,b){category=c;document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));b.classList.add("active");renderListings()}
+async function load(){
+ let {data,error}=await sb.from("listings").select("*").order("created_at",{ascending:false});
+ all=data||[];
+ renderListings();
+}
+function renderListings(q=""){
+ let term=(q||"").toLowerCase();
+ let arr=all.filter(x=>(!category||x.category===category)&&(!term||((x.title||"")+" "+(x.description||"")).toLowerCase().includes(term)));
+ const box=document.getElementById("listings")||document.getElementById("searchResults");
+ if(!box)return;
+ box.innerHTML=arr.length?arr.map(card).join(""):'<div class="card"><div class="muted">Оголошень поки немає. Додай перше.</div></div>';
+ if(document.getElementById("searchResults"))document.getElementById("searchResults").innerHTML=arr.map(card).join("")||'<div class="card">Нічого не знайдено.</div>';
+}
+function card(x){
+ let fav=favs.includes(x.id);
+ return `<div class="listing"><div class="small">${x.category||""}</div><h2>${esc(x.title||"Без назви")}</h2><div class="price">${x.price?Number(x.price).toLocaleString("uk-UA")+" $":"Ціна за домовленістю"}</div><p class="muted">${esc(x.description||"")}</p><div class="row"><button onclick="toggleFav('${x.id}')">${fav?"♥":"♡"} Вибране</button>${x.phone?`<a class="btn" href="tel:${x.phone}">Зателефонувати</a>`:""}</div></div>`;
+}
+async function addListing(){
+ let {data:{user}}=await sb.auth.getUser();
+ if(!user){openAuth();return}
+ let obj={owner_id:user.id,category:cat.value,title:title.value.trim(),price:price.value?Number(price.value):null,description:desc.value.trim(),phone:phone.value.trim()};
+ if(!obj.title){addMsg.textContent="Вкажи назву оголошення.";return}
+ let {error}=await sb.from("listings").insert(obj);
+ addMsg.textContent=error?error.message:"Оголошення опубліковано!";
+ if(!error){title.value=price.value=desc.value=phone.value="";await load()}
+}
+function toggleFav(id){favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];localStorage.setItem("av_favs",JSON.stringify(favs));renderListings();renderFav()}
+function renderFav(){let b=document.getElementById("favorites");let a=all.filter(x=>favs.includes(x.id));b.innerHTML=a.length?a.map(card).join(""):'<div class="card muted">Вибраних оголошень немає.</div>'}
+async function renderProfile(){
+ let {data:{user}}=await sb.auth.getUser();let b=document.getElementById("profileBox");
+ if(!user){b.innerHTML='<div class="card"><h2>Увійди в AutoVerse.drive</h2><p class="muted">Створюй та керуй своїми оголошеннями.</p><button onclick="openAuth()">Увійти / Зареєструватися</button></div>';document.getElementById("myListings").innerHTML="";return}
+ b.innerHTML=`<div class="card"><h2>${esc(user.email||"Користувач")}</h2><p class="muted">Керування оголошеннями продавця</p><button class="ghost" onclick="logout()">Вийти</button></div>`;
+ let mine=all.filter(x=>x.owner_id===user.id);document.getElementById("myListings").innerHTML='<h2>Мої оголошення</h2>'+(mine.length?mine.map(card).join(""):'<div class="card muted">У тебе ще немає оголошень.</div>');
+}
+function openAuth(){document.getElementById("authModal").classList.remove("hidden")}
+function closeAuth(){document.getElementById("authModal").classList.add("hidden")}
+function toggleAuth(){authMode=authMode==="signup"?"login":"signup";authTitle.textContent=authMode==="signup"?"Реєстрація":"Вхід";authBtn.textContent=authMode==="signup"?"Зареєструватися":"Увійти";authMsg.textContent=""}
+async function authSubmit(){
+ let e=email.value.trim(),p=password.value;authMsg.textContent="Зачекай...";
+ let r=authMode==="signup"?await sb.auth.signUp({email:e,password:p}):await sb.auth.signInWithPassword({email:e,password:p});
+ authMsg.textContent=r.error?r.error.message:(authMode==="signup"?"Перевір email для підтвердження.":"Успішний вхід!");
+ if(!r.error&&authMode==="login"){closeAuth();renderProfile()}
+}
+async function logout(){await sb.auth.signOut();renderProfile()}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
+load();
+</script>
+</body>
+</html>
